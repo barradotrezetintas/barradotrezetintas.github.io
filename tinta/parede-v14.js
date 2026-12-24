@@ -812,7 +812,7 @@
     var photoSeq = 0;
     function photoReadyImg() {
       var my = ++photoSeq, id = state.scene;
-      return Promise.all([loadImg(IMGS + id + '.webp'), loadImg(IMGS + id + '-mapa' + (sceneObj().mv || 3) + '.png')]).then(function (r) { if (my !== photoSeq) throw 'stale'; PH.img = r[0]; PH.mask = r[1]; PH.id = id; });
+      return Promise.all([loadImg(IMGS + id + '.webp'), loadImg(IMGS + id + '-mapa' + (sceneObj().mv || 3) + '.webp')]).then(function (r) { if (my !== photoSeq) throw 'stale'; PH.img = r[0]; PH.mask = r[1]; PH.id = id; });
     }
     /* com Worker+OffscreenCanvas a foto é lida lá; sem eles, carrega aqui (caminho antigo) */
     function photoReady() {
@@ -843,7 +843,7 @@
       setBusy(true);
       photoPending = true; needPrimer = true; pendingAfter = after;
       var lg = ++job, sc = sceneObj(), abs = function (u) { try { return new URL(u, location.href).href; } catch (e) { return u; } };
-      photoAsync({ img: abs(IMGS + sc.id + '.webp'), map: abs(IMGS + sc.id + '-mapa' + (sc.mv || 3) + '.png'), fg: sc.fg ? abs(IMGS + sc.id + '-fg' + (sc.mv || 3) + '.webp') : null, W: W, H: H, fy: sc.fy }).then(function (P) {
+      photoAsync({ img: abs(IMGS + sc.id + '.webp'), map: abs(IMGS + sc.id + '-mapa' + (sc.mv || 3) + '.webp'), fg: sc.fg ? abs(IMGS + sc.id + '-fg' + (sc.mv || 3) + '.webp') : null, W: W, H: H, fy: sc.fy }).then(function (P) {
         if (lg !== job) return;
         if (P && P.W === W && P.H === H) { FS = W / (sc.wmm * P.vis); setPW(sc, P.sx, P.sy, P.sw); P.gr = sc.gr || 0; PHOTO = P; photoPending = false; rebuild(true, after); return; }
         if (!PH.img || PH.img === true || PH.id !== state.scene) return photoReadyImg().then(function () { if (lg === job) steps(); }, function () {});

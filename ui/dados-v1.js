@@ -214,7 +214,7 @@
       secs.forEach(function (k) { if (hash(atual(k)) === raw[k]) setPend(k, false); });   // mudou de novo durante o envio: continua na fila
       tries = 0;
       if (mode === "gh") aviso("success", "Mudança publicada, aparece no site em cerca de 1 minuto");
-      else aviso("success", "Mudança salva na plataforma", "Ela vai para o site oficial na próxima sincronização.");
+      else aviso("success", "Mudança salva nesta prévia", "Para mudar o site oficial, use o painel em barradotrezetintas.github.io/admin.");
     } catch (e) {
       if (e && e.auth) { try { localStorage.removeItem(K_TOK); } catch (x) {} aviso("error", "O GitHub recusou a conexão", "O código de acesso expirou ou foi revogado. Conecte de novo; a mudança continua guardada."); conectar(true); }
       else { tries++; var w = Math.min(60000, 2000 * Math.pow(2, tries - 1)); aviso("warning", "Não deu para publicar agora", "A mudança ficou guardada. Nova tentativa sozinha em " + Math.round(w / 1000) + " s."); agendar(w); }
@@ -317,7 +317,7 @@
     if (!pill) { pill = document.createElement("button"); pill.type = "button"; pill.id = "btd-pill"; pill.addEventListener("click", function () { if (mode === "gh") conectar(true); }); document.body.appendChild(pill); }
     var n = nPend(), cls = "", txt;
     if (st === "pub" || busy) { cls = "p"; txt = "Publicando no site…"; }
-    else if (mode === "plat") { cls = n ? "w" : ""; txt = n ? "Salvando na plataforma…" : "Salvo na plataforma"; }
+    else if (mode === "plat") { cls = n ? "w" : ""; txt = n ? "Salvando…" : "Salvo nesta prévia"; }
     else if (!tok()) { cls = n ? "e" : "w"; txt = n ? n + (n > 1 ? " mudanças aguardando" : " mudança aguardando") + " · Conectar" : "Site oficial: conectar"; }
     else if (st === "off" || n) { cls = "w"; txt = n + (n > 1 ? " mudanças aguardando conexão" : " mudança aguardando conexão"); }
     else txt = "Site oficial conectado";
