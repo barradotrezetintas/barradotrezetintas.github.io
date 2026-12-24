@@ -170,7 +170,7 @@
       var pd = pubd && pubd.destaques; pubCms = pubd && pubd.cms && typeof pubd.cms === "object" ? pubd.cms : null;
       if (pd && typeof pd === "object") {
         if (pd.ligado === false) { off = true; car.set([]); }
-        else { var t0 = today(), vivos = (Array.isArray(pd.itens) ? pd.itens : []).filter(function (d) { return isLive(d, t0); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); car.set(vivos.length ? vivos : fallback()); }
+        else { var t0 = today(), vivos = (Array.isArray(pd.itens) ? pd.itens : []).filter(function (d) { return isLive(d, t0); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); car.set(vivos); }
       } else {
         var j = null;                                                   // compatibilidade: estado antigo do liga/desliga
         try { var r = await fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { j = null; }

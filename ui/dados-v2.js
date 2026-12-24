@@ -55,14 +55,21 @@
   }
   var store = null, req = null, applying = false;
   function pend() { return ls(K_PEND) || {}; }
+  // o painel só mostra dados reais: pedidos e contagens de exemplo que vinham de fábrica saem sempre
+  function semExemplo(o) {
+    if (!ADMIN || !o) return o;
+    if ((o.orders || []).some(function (x) { return /^o-seed-/.test(x.id); })) o.orders = o.orders.filter(function (x) { return !/^o-seed-/.test(x.id); });
+    if (o.colorStats && Object.keys(o.colorStats).length) o.colorStats = {};
+    return o;
+  }
   function overlay(st) {
-    if (!pub || !st) return st;
+    if (!st) return st; if (!pub) return semExemplo(Object.assign({}, st));
     var pd = pend(), o = Object.assign({}, st);
     SECS.forEach(function (k) {
       if (pd[k] || pub[k] == null) return;        // mudança local ainda não publicada: vale a daqui
       o[k] = k === "cms" ? Object.assign({}, st.cms, pub.cms) : pub[k];
     });
-    return o;
+    return semExemplo(o);
   }
   var hooked = false, hydr = null, hydrRes;
   hydr = new Promise(function (r) { hydrRes = r; });
@@ -71,6 +78,10 @@
     var r = wreq(); if (!r || !r.m || !r.m[68683]) return false;
     var s = r(68683).s; if (!s || !s.persist) return false;
     hooked = true; req = r; store = s;
+    if (ADMIN) {                                  // vale também quando "Restaurar" recria os exemplos
+      var limpa = function () { var g = s.getState(); if ((g.orders || []).some(function (x) { return /^o-seed-/.test(x.id); })) { var l = semExemplo({ orders: g.orders, colorStats: g.colorStats }); s.setState({ orders: l.orders, colorStats: {} }); } };
+      hydr.then(function () { limpa(); s.subscribe(function () { setTimeout(limpa, 0); }); });
+    }
     var opt = s.persist.getOptions(), om = opt.merge;
     s.persist.setOptions({ merge: function (p, c) { return overlay(om(p, c)); } });
     if (s.persist.hasHydrated()) {                // já carregou (não deveria): aplica agora
@@ -213,12 +224,22 @@
       var b0 = base(); secs.forEach(function (k) { b0[k] = raw[k]; }); ls(K_BASE, b0);
       secs.forEach(function (k) { if (hash(atual(k)) === raw[k]) setPend(k, false); });   // mudou de novo durante o envio: continua na fila
       tries = 0;
-      if (mode === "gh") aviso("success", "Mudança publicada, aparece no site em cerca de 1 minuto");
+      if (mode === "gh") { aviso("success", "Mudança publicada, aparece no site em cerca de 1 minuto"); conferir(pub && pub.atualizado); }
       else aviso("success", "Mudança salva nesta prévia", "Para mudar o site oficial, use o painel em barradotrezetintas.github.io/admin.");
     } catch (e) {
       if (e && e.auth) { try { localStorage.removeItem(K_TOK); } catch (x) {} aviso("error", "O GitHub recusou a conexão", "O código de acesso expirou ou foi revogado. Conecte de novo; a mudança continua guardada."); conectar(true); }
       else { tries++; var w = Math.min(60000, 2000 * Math.pow(2, tries - 1)); aviso("warning", "Não deu para publicar agora", "A mudança ficou guardada. Nova tentativa sozinha em " + Math.round(w / 1000) + " s."); agendar(w); }
     } finally { busy = false; paint(); if (again) { again = false; agendar(300); } }
+  }
+  // só diz "já está no site" depois de ler a mudança no próprio site
+  var esperando = null;
+  async function conferir(marca) {
+    if (!marca) return; esperando = marca; paint();
+    for (var t0 = Date.now(); Date.now() - t0 < 300000 && esperando === marca;) {
+      await sleep(5000);
+      try { var r = await fetch(REL + ARQ + "?t=" + Date.now(), { cache: "no-store" }), j = r.ok ? await r.json() : null; if (j && j.atualizado >= marca) { if (esperando === marca) { esperando = null; paint(); aviso("success", "Pronto: a mudança já está no site"); } return; } } catch (e) {}
+    }
+    if (esperando === marca) { esperando = null; paint(); }
   }
   addEventListener("online", function () { if (mode) agendar(200); });
 
@@ -276,6 +297,15 @@
           all2["destaques/cfg-home"] = { config: true, ligado: legado.ligado }; localStorage.setItem(K2, JSON.stringify(all2));
         } catch (e) {}
       }
+      // o banner que já está no ar (textos da vitrine) entra na lista: dá para editar, pausar e excluir
+      if (mode === "gh" && !(pub && pub.destaques)) try {
+        var K3 = "bt-portal-db-v1", all3 = JSON.parse(localStorage.getItem(K3) || "{}"), c3 = store.getState().cms || {};
+        if (!ls("bt-banner-semente") && c3.promoOn && !Object.keys(all3).some(function (p) { return p.indexOf("destaques/") === 0 && !/cfg-home|__config/.test(p); })) {
+          all3["destaques/semana-da-fachada"] = { tipo: "produto", titulo: c3.promoTitle || "", texto: c3.promoText || "", selo: "", produto: null, precoDe: "", precoPor: "", precoObs: "", cta: c3.promoCta || "", link: { tipo: "loja", valor: "ambiente=Externo" }, cor: c3.promoColor || "#183579", layout: "cor", imagem: null, inicio: "", fim: "", ativo: true, ordem: 0 };
+          localStorage.setItem(K3, JSON.stringify(all3));
+        }
+        ls("bt-banner-semente", 1);
+      } catch (e) {}
       var first = true, dtm = null;
       db.collection("destaques").onSnapshot(function (snap) {
         dq = dqValor(snap.docs.map(function (d) { return { id: d.id, data: d.data() }; }));
@@ -284,7 +314,7 @@
           if (mode === "plat") setBase("destaques", dq);                      // na plataforma os banners já estão no banco
           else if (pend().destaques) agendar();
           else if (pub && pub.destaques) setBase("destaques", dq);            // acabou de vir do site
-          else if (base().destaques === undefined && (dq.itens.length || dq.ligado !== (!legado || legado.ligado !== false))) marcar("destaques", dq); // banners feitos só neste navegador
+          else if (base().destaques === undefined && (dq.itens.some(function (x) { return x.id !== "semana-da-fachada"; }) || dq.ligado !== (!legado || legado.ligado !== false))) marcar("destaques", dq); // banners feitos só neste navegador
           else setBase("destaques", dq);
           readyRes(); return;
         }
@@ -320,17 +350,18 @@
     else if (mode === "plat") { cls = n ? "w" : ""; txt = n ? "Salvando…" : "Salvo nesta prévia"; }
     else if (!tok()) { cls = n ? "e" : "w"; txt = n ? n + (n > 1 ? " mudanças aguardando" : " mudança aguardando") + " · Conectar" : "Site oficial: conectar"; }
     else if (st === "off" || n) { cls = "w"; txt = n + (n > 1 ? " mudanças aguardando conexão" : " mudança aguardando conexão"); }
+    else if (esperando) { cls = "p"; txt = "Atualizando o site…"; }
     else txt = "Site oficial conectado";
     pill.className = cls; pill.innerHTML = "<i aria-hidden=\"true\"></i>" + txt; pill.setAttribute("aria-label", txt + (mode === "gh" ? ". Abrir a conexão com o site oficial" : ""));
   }
   function conectar(forcar) {
     if (mode !== "gh") return;
-    if (!forcar) { try { if (sessionStorage.getItem(K_VISTO) || localStorage.getItem(K_VISTO)) return; localStorage.setItem(K_VISTO, "1"); } catch (e) {} }
+    if (!forcar) { try { if (conectar.visto) return; conectar.visto = 1; } catch (e) {} }
     css();
     var d = document.getElementById("btd-dlg");
     if (!d) { d = document.createElement("dialog"); d.id = "btd-dlg"; d.setAttribute("aria-labelledby", "btd-t"); document.body.appendChild(d); }
     var ok = !!tok();
-    d.innerHTML = '<div class="in"><h2 id="btd-t">' + (ok ? "Site oficial conectado" : "Publicar no site oficial") + '</h2>' +
+    d.innerHTML = '<div class="in"><h2 id="btd-t">' + (ok ? "Site oficial conectado" : "Falta conectar para mudar o site") + '</h2>' +
       (ok ? '<p>Este navegador publica sozinho cada mudança do painel. Para desligar a conexão deste aparelho, use o botão abaixo.</p><div class="row"><button type="button" class="b b2" data-x="sair">Desconectar este navegador</button><button type="button" class="b b1" data-x="fechar">Fechar</button></div>' :
       '<p>Conecte este navegador uma única vez. Depois, cada mudança do painel vai sozinha para o site.</p>' +
       '<label for="btd-tk" style="font-size:13px;font-weight:700;color:#0e204c">Código do GitHub</label><input id="btd-tk" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><p class="er" role="alert"></p>' +
@@ -368,6 +399,7 @@
     pronto: function () { return ready; },
     dados: function () { return P; },
     modo: function () { return mode; },
+    conectado: function () { return mode !== "gh" || !!tok(); },
     comprimir: comprimir,
     imgNome: imgNome,
     conectar: function () { conectar(true); },

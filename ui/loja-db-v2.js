@@ -105,7 +105,7 @@
       var before = prev; prev = cur;
       if (applying || !remote) return;
       var had = {}; before.forEach(function (o) { had[o.id] = 1; });
-      // "Restaurar dados de demonstração" troca a lista inteira pelos exemplos: isso nunca apaga pedidos reais do banco.
+      // "Restaurar padrão" troca a lista inteira pelos exemplos: isso nunca apaga pedidos reais do banco.
       if (cur.some(function (o) { return SEED.test(o.id) && !had[o.id]; })) { reconcile(); return; }
       var ids = {}; cur.forEach(function (o) { ids[o.id] = 1; });
       before.forEach(function (o) { if (!ids[o.id] && !SEED.test(o.id) && map[o.id] !== undefined) { deletedHere[o.id] = 1; del(o.id); } });
