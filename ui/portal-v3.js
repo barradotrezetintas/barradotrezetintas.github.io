@@ -2,7 +2,9 @@
    A entrada exige a senha do proprietário (PBKDF2-SHA256, 600 mil iterações; a senha não fica no código).
    Bloqueio crescente após 5 erros (1, 5, 15 e 60 min, persiste ao recarregar); sessão expira ao fechar o navegador,
    após 30 min sem uso ou após 8 h.
-   Fora da plataforma não há servidor: os dados da administração ficam guardados neste navegador. */
+   v3: o caminho principal do dono é o painel da plataforma (claude.ai); este portão é o acesso secundário.
+   Pedidos, financeiro e clientes ficam guardados neste navegador. O que o visitante vê (produtos, vitrine, cores, banners)
+   é publicado no site por ui/dados-v1.js. */
 
 (function(){
   "use strict";
@@ -30,14 +32,15 @@
    "#btp p{color:#c9d2ea;line-height:1.5;margin:0 0 1.3rem;font-size:.92rem}#btp label{display:block;text-align:left;font-size:.8rem;color:#c9d2ea;margin-bottom:.4rem}"+
    "#btp input{width:100%;padding:.95rem 1rem;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-size:1rem;outline:none}"+
    "#btp input:focus{border-color:#e9b949;box-shadow:0 0 0 3px rgba(233,185,73,.3)}#btp button{margin-top:1rem;width:100%;padding:.95rem;border:0;border-radius:999px;background:#e9b949;color:#0f2150;font-weight:800;font-size:1rem;cursor:pointer}"+
-   "#btp button[disabled]{opacity:.6;cursor:wait}#btp .e{min-height:1.3em;margin-top:.7rem;color:#fca5a5;font-size:.85rem}#btp a{display:inline-block;margin-top:1rem;color:#c9d2ea;font-size:.85rem}";
+   "#btp button[disabled]{opacity:.6;cursor:wait}#btp .e{min-height:1.3em;margin-top:.7rem;color:#fca5a5;font-size:.85rem}#btp a{display:inline-block;margin-top:1rem;color:#c9d2ea;font-size:.85rem}#btp a.pl{color:#e9b949;font-weight:700}";
   function mount(){
     var st=document.createElement("style"); st.textContent=css; document.head.appendChild(st);
     var d=document.createElement("div"); d.id="btp"; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-labelledby","btp-t");
     var home=new URL((window.__REL||"../")+"",location.href).href;
     d.innerHTML='<form class="c" novalidate><div class="k">Área administrativa</div><h1 id="btp-t">Portal da loja</h1><p>Digite a senha da administração para entrar.</p>'+
       '<label for="btp-pw">Senha</label><input id="btp-pw" type="password" autocomplete="current-password" required>'+
-      '<button type="submit">Entrar</button><div class="e" role="alert" aria-live="assertive"></div><a href="'+home+'">← Voltar para a loja</a></form>';
+      '<button type="submit">Entrar</button><div class="e" role="alert" aria-live="assertive"></div>'+
+      '<a href="'+home+'">← Voltar para a loja</a></form>';
     document.body.appendChild(d);
     var f=d.querySelector("form"), i=d.querySelector("input"), b=d.querySelector("button"), e=d.querySelector(".e");
     i.focus();

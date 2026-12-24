@@ -205,6 +205,9 @@
       try { assets = await cl.use("assets"); } catch (e) { assets = null; }
       if (!alive()) return;
       if (!db) return gate("Não foi possível abrir os dados", "O banco de dados da gestão não respondeu. Tente recarregar a página em instantes.");
+      if (window.BTDados) { try { await window.BTDados.pronto(); } catch (e) {} }   // banners publicados no site chegam antes da lista
+      var PUBM = window.BTDados ? window.BTDados.modo() : null;                     // "gh" (site oficial) | "plat" (plataforma)
+      S.pubm = PUBM;
       var timer = setTimeout(function () { S.slow = true; draw(); }, 10000);
       db.collection("contas").onSnapshot(function (snap) {
         if (!alive()) return;
@@ -222,7 +225,7 @@
       }, function () { S.loaded.meses = true; S.err = "Não foi possível ler o financeiro."; draw(); });
       db.collection("custos").onSnapshot(function (snap) { if (!alive()) return; var m = {}; snap.docs.forEach(function (d) { m[d.id] = Object.assign({ id: d.id }, d.data()); }); S.custos = m; draw(); }, function () {});
       db.collection("compras").onSnapshot(function (snap) { if (!alive()) return; S.compras = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }); draw(); }, function () {});
-      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dqOn = true; try { var lcb = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lcb && lcb.ligado === false) S.dqOn = false; } catch (e) {} var hasCfg = false; S.dq = snap.docs.filter(function (d) { if (d.id === "cfg-home" || d.id === "__config") { if (!hasCfg || d.id === "cfg-home") { S.dqOn = d.data().ligado !== false; hasCfg = d.id === "cfg-home"; } return false; } return true; }).map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); if (S.ghState != null) S.dqOn = S.ghState; ghLoad(); draw(); }, function () {});
+      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dqOn = true; try { var lcb = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lcb && lcb.ligado === false) S.dqOn = false; } catch (e) {} var hasCfg = false; S.dq = snap.docs.filter(function (d) { if (d.id === "cfg-home" || d.id === "__config") { if (!hasCfg || d.id === "cfg-home") { S.dqOn = d.data().ligado !== false; hasCfg = d.id === "cfg-home"; } return false; } return true; }).map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); draw(); }, function () {});
       db.doc("config/geral").onSnapshot(function (snap) { if (!alive()) return; S.cfgDoc = snap.exists ? snap.data() : null; draw(); }, function () {});
       if (store && store.subscribe) {
         var un = store.subscribe(function () { if (!alive()) { un(); return; } draw(); });
@@ -468,7 +471,7 @@
     var DQ_LINK = [["produto", "Página do produto"], ["loja", "Loja (todos os produtos)"], ["catalogo", "Catálogo de cores"], ["whats", "WhatsApp da loja"], ["url", "Outro link (https://)"]];
     var DQ_CORES = ["#183579", "#0e204c", "#1F4E5F", "#7A1F2B", "#1D6B45", "#C2410C", "#F7941D", "#14161B"];
     function dqNew() { return { tipo: "promocao", titulo: "", texto: "", selo: "", pid: "", vid: "", precoDe: "", precoPor: "", precoObs: "", cta: "", linkTipo: "loja", linkValor: "", cor: "#183579", layout: "cor", imagem: null, inicio: today(), fim: addDays(today(), 7), ativo: true }; }
-    function dqImgUrl(im) { var u = im && im.url ? String(im.url) : im && im.id ? "/_blob/" + im.id : ""; return /^(\/_blob\/|https:\/\/|data:image\/)/.test(u) ? u : ""; }
+    function dqImgUrl(im) { var u = im && im.url ? String(im.url) : im && im.id ? "/_blob/" + im.id : ""; if (/^dados\/img\/[a-f0-9]{8,64}\.(webp|jpg|png)$/.test(u)) return REL + u; return /^(\/_blob\/|https:\/\/|data:image\/)/.test(u) ? u : ""; }
     function shrink(file) {
       return new Promise(function (res) {
         if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return res(file);
@@ -485,10 +488,18 @@
     }
     box.addEventListener("change", async function (e) {
       if (!e.target.hasAttribute || !e.target.hasAttribute("data-dqfile")) return;
-      var file = e.target.files && e.target.files[0]; if (!file || !S.dqEd || !assets) return;
+      var file = e.target.files && e.target.files[0]; if (!file || !S.dqEd || !(assets || S.pubm === "gh")) return;
       if (!/^image\//.test(file.type)) { toast("Escolha um arquivo de imagem."); return; }
       S.dqUp = true; draw(true);
-      try { var blob = await shrink(file); var r = await assets.upload(blob); if (S.dqEd) { S.dqEd.imagem = { id: r.id, url: r.url }; S.dqEd.layout = "foto"; } toast("Imagem enviada"); }
+      try {
+        var BD = window.BTDados, im = null;
+        if (BD) {
+          var du = await BD.comprimir(file, 1600, 0.82), nm = await BD.imgNome(du);
+          if (S.pubm === "gh" || !assets) im = { id: nm.nome.replace(/^dados\/img\/|\.\w+$/g, ""), url: du };          // vai ao site junto com o banner
+          else { var bl = await (await fetch(du)).blob(), r0 = await assets.upload(bl); await db.doc("imagens/" + nm.nome.replace(/^dados\/img\/|\.\w+$/g, "")).set({ arquivo: nm.nome, data: du }); im = { id: r0.id, url: r0.url, pub: nm.nome }; }
+        } else { var blob = await shrink(file); var r = await assets.upload(blob); im = { id: r.id, url: r.url }; }
+        if (S.dqEd) { S.dqEd.imagem = im; S.dqEd.layout = "foto"; } toast("Imagem pronta");
+      }
       catch (x) { toast(x && x.message ? "Não foi possível enviar: " + x.message : "Não foi possível enviar a imagem."); }
       S.dqUp = false; draw(true);
     });
@@ -501,28 +512,10 @@
         produto: p ? { id: p.id, slug: p.slug || "", name: p.name, brand: p.brand || "", foto: foto || "", variante: v ? v.label : "" } : null,
         precoDe: f.precoDe === "" ? "" : num(f.precoDe), precoPor: f.precoPor === "" ? "" : num(f.precoPor), precoObs: String(f.precoObs || "").trim().slice(0, 40),
         cta: String(f.cta || "").trim().slice(0, 32), link: { tipo: f.linkTipo, valor: String(f.linkValor || "").trim().slice(0, 300) },
-        cor: /^#[0-9a-fA-F]{6}$/.test(f.cor) ? f.cor : "#183579", layout: f.layout === "foto" && f.imagem ? "foto" : "cor", imagem: f.imagem && f.imagem.id ? { id: String(f.imagem.id), url: String(f.imagem.url || "") } : null, inicio: f.inicio || "", fim: f.fim || "", ativo: !!f.ativo
+        cor: /^#[0-9a-fA-F]{6}$/.test(f.cor) ? f.cor : "#183579", layout: f.layout === "foto" && f.imagem ? "foto" : "cor", imagem: f.imagem && f.imagem.id ? Object.assign({ id: String(f.imagem.id), url: String(f.imagem.url || "") }, f.imagem.pub ? { pub: String(f.imagem.pub) } : {}) : null, inicio: f.inicio || "", fim: f.fim || "", ativo: !!f.ativo
       };
     }
     function dqStatus(d) { var t = today(); if (d.ativo === false) return ["mut", "Pausado"]; if (d.inicio && d.inicio > t) return ["info", "Agendado para " + fmtDate(d.inicio)]; if (d.fim && d.fim < t) return ["warn", "Encerrado em " + fmtDate(d.fim)]; return ["ok", "No ar"]; }
-    var GH_ON = /\.github\.io$/.test(location.hostname), GH_API = "https://api.github.com/repos/barradotrezetintas/barradotrezetintas.github.io/contents/destaque/estado.json";
-    function ghTok() { try { return localStorage.getItem("bt-gh-token") || ""; } catch (e) { return ""; } }
-    function ghLoad() {
-      if (!GH_ON || S.ghLoaded) return; S.ghLoaded = true;
-      fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j) { S.ghState = j.ligado !== false; S.dqOn = S.ghState; if (S.tab === "destaques") draw(true); } }).catch(function () {});
-    }
-    async function ghSync(on) {
-      var tk = ghTok(); if (!tk) { S.ghNeed = true; return "token"; }
-      var h = { Authorization: "Bearer " + tk, Accept: "application/vnd.github+json" }, sha = null;
-      var g = await fetch(GH_API + "?ref=main&t=" + Date.now(), { headers: h, cache: "no-store" });
-      if (g.status === 401 || g.status === 403) { S.ghNeed = true; return "auth"; }
-      if (g.ok) sha = (await g.json()).sha;
-      var body = { message: (on ? "Liga" : "Desliga") + " o banner da página inicial (pelo painel)", content: btoa(JSON.stringify({ ligado: on }) + "\n"), branch: "main" };
-      if (sha) body.sha = sha;
-      var p = await fetch(GH_API, { method: "PUT", headers: h, body: JSON.stringify(body) });
-      if (p.status === 401 || p.status === 403 || p.status === 404) { S.ghNeed = true; return "auth"; }
-      return p.ok ? "ok" : "erro";
-    }
     VIEWS.destaques = function () {
       var f = S.dqEd, list = S.dq;
       var live = list.filter(function (d) { return dqStatus(d)[1] === "No ar"; }).length;
@@ -535,7 +528,7 @@
       var head = '<div class="gs-card"><div class="gs-h"><div><h2 class="font-heading">Banners da Home</h2><p>O banner animado da página inicial. Troque imagem, textos, preço e botão. Com mais de um no ar, eles passam sozinhos um depois do outro.</p></div>' +
         (f ? "" : '<button class="gs-btn" data-dq="new">+ Novo banner</button>') + "</div>" +
         '<div class="gs-dqmaster" style="margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:' + (S.dqOn === false ? "#FFF4F2" : "#F1F8F3") + '"><span style="flex:1;min-width:200px"><b>Banner na página inicial: ' + (S.dqOn === false ? "Desligado" : "Ligado") + '</b><br><span style="color:var(--muted);font-size:12.5px">' + (S.dqOn === false ? "Nenhum banner aparece no site, nem o padrão." : "Os banners no ar aparecem na página inicial (ou o padrão “Semana da Fachada”, se não houver nenhum).") + '</span></span><button type="button" class="gs-btn' + (S.dqOn === false ? "" : " ghost") + '" data-dq="master" role="switch" aria-checked="' + (S.dqOn === false ? "false" : "true") + '">' + (S.dqOn === false ? "Ligar banner" : "Desligar banner") + '</button>' +
-        (GH_ON && (S.ghNeed || !ghTok()) ? '<div style="flex-basis:100%;border-top:1px solid var(--line);padding-top:12px"><b>Ligar o painel ao site oficial (só uma vez)</b><ol style="list-style:decimal;margin:6px 0 10px 20px;font-size:13px;color:var(--muted);line-height:1.6"><li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#183579;text-decoration:underline;font-weight:600">esta página do GitHub ↗</a> (entre na sua conta).</li><li>Em <i>Resource owner</i> escolha <b>barradotrezetintas</b>; em <i>Repository access</i>, <b>Only select repositories</b> → <b>barradotrezetintas.github.io</b>.</li><li>Em <i>Permissions</i> → <i>Contents</i>, escolha <b>Read and write</b>. Clique em <b>Generate token</b> e copie o código.</li><li>Cole aqui e clique em Conectar.</li></ol><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" data-gh="tk" autocomplete="off" placeholder="Cole o código (github_pat_...)" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><button type="button" class="gs-btn" data-dq="ghsave">Conectar</button></div><p style="font-size:12px;color:var(--muted);margin:8px 0 0">O código fica guardado só neste navegador e só serve para atualizar este site.</p></div>' : (GH_ON ? '<span style="flex-basis:100%;font-size:12px;color:var(--muted)">✓ Ligado ao site oficial: a mudança aparece no site em cerca de 1 minuto.</span>' : '')) +
+        (false ? '<div style="flex-basis:100%;border-top:1px solid var(--line);padding-top:12px"><b>Ligar o painel ao site oficial (só uma vez)</b><ol style="list-style:decimal;margin:6px 0 10px 20px;font-size:13px;color:var(--muted);line-height:1.6"><li>Abra <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#183579;text-decoration:underline;font-weight:600">esta página do GitHub ↗</a> (entre na sua conta).</li><li>Em <i>Resource owner</i> escolha <b>barradotrezetintas</b>; em <i>Repository access</i>, <b>Only select repositories</b> → <b>barradotrezetintas.github.io</b>.</li><li>Em <i>Permissions</i> → <i>Contents</i>, escolha <b>Read and write</b>. Clique em <b>Generate token</b> e copie o código.</li><li>Cole aqui e clique em Conectar.</li></ol><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="password" data-gh="tk" autocomplete="off" placeholder="Cole o código (github_pat_...)" style="flex:1;min-width:220px;padding:10px 12px;border:1px solid var(--line);border-radius:12px"><button type="button" class="gs-btn" data-dq="ghsave">Conectar</button></div><p style="font-size:12px;color:var(--muted);margin:8px 0 0">O código fica guardado só neste navegador e só serve para atualizar este site.</p></div>' : (S.pubm ? '<span style="flex-basis:100%;font-size:12px;color:var(--muted)">' + (S.pubm === "gh" ? "Cada mudança é publicada no site oficial sozinha e aparece em cerca de 1 minuto." : "Cada mudança fica salva na plataforma e vai para o site oficial na sincronização.") + '</span>' : '')) +
         '</div>' +
         (rows ? '<div class="gs-dql">' + rows + "</div>" : '<div class="gs-empty">Nenhum banner publicado ainda. ' + (S.dqOn === false ? "O banner está desligado: nada aparece na página inicial." : "O site mostra o banner padrão (“Semana da Fachada”) até você criar o primeiro.") + '</div>') +
         '<p class="gs-note">' + live + " no ar agora. Destaques com data de fim saem do site sozinhos no dia seguinte.</p></div>";
@@ -561,7 +554,7 @@
         '<label class="gs-f">Termina em<input type="date" data-dqf="fim" value="' + esc(f.fim) + '"></label>' +
         "</div>" +
         '<div class="gs-dqimg"><div><p class="gs-dqlab">Imagem do banner</p>' + (f.imagem ? '<div class="gs-dqth"><img src="' + esc(dqImgUrl(f.imagem)) + '" alt="Imagem escolhida"><button class="gs-btn danger sm" type="button" data-dq="rmimg">Remover imagem</button></div>' :
-          (assets ? '<label class="gs-btn ghost" style="cursor:pointer">' + (S.dqUp ? "Enviando…" : "Enviar imagem") + '<input type="file" accept="image/*" data-dqfile class="gs-sr"' + (S.dqUp ? " disabled" : "") + '></label><p class="gs-note" style="margin:6px 0 0">Foto da loja, de uma obra ou arte da promoção. JPG ou PNG, de preferência deitada.</p>' : '<p class="gs-note" style="margin:0">Envio de imagens indisponível nesta visualização.</p>')) + '</div>' +
+          (assets || S.pubm === "gh" ? '<label class="gs-btn ghost" style="cursor:pointer">' + (S.dqUp ? "Enviando…" : "Enviar imagem") + '<input type="file" accept="image/*" data-dqfile class="gs-sr"' + (S.dqUp ? " disabled" : "") + '></label><p class="gs-note" style="margin:6px 0 0">Foto da loja, de uma obra ou arte da promoção. JPG ou PNG, de preferência deitada.</p>' : '<p class="gs-note" style="margin:0">Envio de imagens indisponível nesta visualização.</p>')) + '</div>' +
           (f.imagem ? '<label class="gs-f" style="min-width:220px">Estilo<select data-dqf="layout">' + opt([["foto", "Imagem ocupando o banner todo"], ["cor", "Cor de fundo com a imagem suave"]], f.layout) + '</select></label>' : '') + '</div>' +
         '<fieldset class="gs-dqc"><legend>' + (f.imagem && f.layout === "foto" ? "Cor da sombra sobre a imagem" : "Cor do fundo") + '</legend>' + DQ_CORES.map(function (c) { return '<label><input type="radio" name="dqcor" data-dqf="cor" value="' + c + '"' + (f.cor === c ? " checked" : "") + '><span style="background:' + c + '"></span><i class="gs-sr">' + c + "</i></label>"; }).join("") + "</fieldset>" +
         '<label class="gs-dqa"><input type="checkbox" data-dqf="ativo"' + (f.ativo ? " checked" : "") + "> Publicar no site</label>" +
@@ -573,7 +566,7 @@
       var el = box.querySelector("[data-dqprev]"); if (!el || !S.dqEd) return;
       var go = function () { if (window.BarradoDestaque) window.BarradoDestaque.preview(el, dqDoc(S.dqEd)); };
       if (window.BarradoDestaque) return go();
-      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v5.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
+      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v6.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
     }
     function dqField(t) {
       var k = t.getAttribute("data-dqf"); if (!k || !S.dqEd) return false;
@@ -606,22 +599,17 @@
         d.atualizado = new Date().toISOString();
         if (f.id) { var old = S.dq.filter(function (x) { return x.id === f.id; })[0]; d.ordem = old ? old.ordem || 0 : 0; await db.collection("destaques").doc(f.id).set(d); }
         else { d.ordem = S.dq.length ? Math.min.apply(null, S.dq.map(function (x) { return x.ordem || 0; })) - 1 : 0; await db.collection("destaques").add(d); }
-        S.dqEd = null; draw(true); toast(d.ativo ? "Destaque publicado no site" : "Destaque salvo (pausado)");
+        S.dqEd = null; draw(true); if (!S.pubm || !d.ativo) toast(d.ativo ? "Destaque publicado no site" : "Destaque salvo (pausado)");
       } catch (x) { if (btn) btn.disabled = false; toast("Não foi possível salvar. Tente de novo."); }
     }, true);
     box.addEventListener("click", async function (e) {
       var b = e.target.closest("[data-dq]"); if (!b || !box.contains(b)) return;
       var a = b.getAttribute("data-dq"), id = b.getAttribute("data-id"), d = S.dq.filter(function (x) { return x.id === id; })[0];
       try {
-        if (a === "ghsave") { var inp = box.querySelector('[data-gh="tk"]'), tk = inp ? inp.value.trim() : ""; if (!tk) { toast("Cole o código do GitHub primeiro"); return; }
-          var tr = await fetch("https://api.github.com/repos/barradotrezetintas/barradotrezetintas.github.io", { headers: { Authorization: "Bearer " + tk, Accept: "application/vnd.github+json" } }).catch(function () { return null; });
-          var tj = tr && tr.ok ? await tr.json() : null;
-          if (!tj || !tj.permissions || !tj.permissions.push) { toast("Código recusado pelo GitHub. Confira o passo 2 e 3 e tente de novo."); return; }
-          try { localStorage.setItem("bt-gh-token", tk); } catch (e) {} S.ghNeed = false;
-          var r0 = await ghSync(S.dqOn !== false); draw(true); toast(r0 === "ok" ? "Painel ligado ao site oficial" : "Não consegui gravar no site. Tente de novo."); return; }
         if (a === "master") { var on = S.dqOn === false;
-          if (GH_ON) { b.disabled = true; var r1 = await ghSync(on); b.disabled = false; if (r1 !== "ok") { draw(true); toast(r1 === "erro" ? "O GitHub não respondeu. Tente de novo." : "Ligue o painel ao site oficial (passo a passo abaixo do botão)."); return; } S.ghState = on; }
-          await db.collection("destaques").doc("cfg-home").set({ config: true, ligado: on }); S.dqOn = on; try { localStorage.setItem("bt-banner-home", JSON.stringify({ ligado: on })); } catch (e) {} draw(true); toast(on ? (GH_ON ? "Banner ligado. Aparece no site em cerca de 1 minuto." : "Banner ligado na página inicial") : (GH_ON ? "Banner desligado. Some do site em cerca de 1 minuto." : "Banner desligado da página inicial")); return; }
+          await db.collection("destaques").doc("cfg-home").set({ config: true, ligado: on }); S.dqOn = on; try { localStorage.setItem("bt-banner-home", JSON.stringify({ ligado: on })); } catch (e) {} draw(true);
+          if (!S.pubm) toast(on ? "Banner ligado na página inicial" : "Banner desligado da página inicial");   // com publicação, o aviso vem dela
+          return; }
         if (a === "rmimg") { if (S.dqEd) { S.dqEd.imagem = null; S.dqEd.layout = "cor"; } draw(true); return; }
         if (a === "new") { S.dqEd = dqNew(); draw(true); var t = box.querySelector('[data-dqf="tipo"]'); if (t) t.focus(); }
         else if (a === "cancel") { S.dqEd = null; draw(true); }

@@ -68,7 +68,7 @@
     { id: 'concreto', label: 'Living', wmm: 4400, fy: 0.38, fg: 1, mv: 4, gr: 0.022 },
     { id: 'cimento', label: 'Estar', wmm: 2700, fy: 0.55, fg: 1, gr: 0.02 },
     { id: 'tv', label: 'Sala TV', wmm: 6500, fy: 0.49, fg: 1, mv: 9, gr: 0.018 },
-    { id: 'industrial', label: 'Industrial', wmm: 4200, fy: 0.45, fg: 1, mv: 8, gr: 0.02, vp: [594, 710, 1100] }
+    { id: 'lareira', label: 'Lareira', wmm: 7000, fy: 0.45, fg: 1, mv: 1, gr: 0.01 }
   ];
   var TEXTURAS = [
     { id: 'lisa', label: 'Lisa' }, { id: 'grafiato', label: 'Grafiato' },
@@ -832,6 +832,7 @@
       if (nW === W && nH === H && !force) return;
       var oldMask = null;
       if (W && keepMask !== false) { oldMask = document.createElement('canvas'); oldMask.width = W; oldMask.height = H; oldMask.getContext('2d').drawImage(mask, 0, 0); }
+      var wasFilling = fillOn; fillSeq++; fillOn = false;   /* animação de "pintar tudo" interrompida: termina pintando tudo no tamanho novo */
       W = nW; H = nH; scale = W / 1000;
       [wall, fade, primer, paint, mask, tmp, paintA].forEach(function (c) { c.width = W; c.height = H; });
       FC = {}; FK = [];
@@ -848,7 +849,7 @@
         if (!PH.img || PH.img === true || PH.id !== state.scene) return photoReadyImg().then(function () { if (lg === job) steps(); }, function () {});
         steps();
       });
-      function after(done) { if (oldMask) compositeBands(6, done); else if (painted) { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); compositeBands(6, done); } else { demoStroke(); done(); } }
+      function after(done) { if (wasFilling) { var mf = mask.getContext('2d'); mf.fillStyle = '#fff'; mf.fillRect(0, 0, W, H); compositeBands(6, done); } else if (oldMask) compositeBands(6, done); else if (painted) { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); compositeBands(6, done); } else { demoStroke(); done(); } }
       function steps() {
       var ls = loadPhotoSteps();
       (function go(i) { setTimeout(function () { if (lg !== job) return; if (i < ls.length) { ls[i](); go(i + 1); } else { photoPending = false; rebuild(true, after); } }, 0); })(0);
@@ -933,23 +934,27 @@
     wall.addEventListener('pointercancel', end);
     wall.addEventListener('pointerleave', function () { cursor.style.opacity = '0'; if (drawing && !wall.hasPointerCapture) end(); });
 
+    var fillSeq = 0, fillOn = false;   /* troca de ambiente/limpar cancela a animação em curso */
     function animateFill(done) {
-      var t0 = performance.now(), dur = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1100;
+      var t0 = performance.now(), dur = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1100, my = ++fillSeq; fillOn = true;
       var cols = Math.ceil(W / (100 * scale)), colW = W / cols, lim = maxPaintY(), prev = 0;
       function frame(now) {
-        /* no máximo ~1/4 de coluna por quadro: em aparelho lento a animação alonga, mas nenhum quadro trava */
-        var total = cols * lim, upto = Math.min(Math.min(1, (now - t0) / dur) * total, prev + lim * 0.25), t = upto / total;
-        var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, saved = state.tool; state.tool = 'rolo';
-        for (var q = prev; q < upto; q += 9 * scale) {
+        if (my !== fillSeq) return;
+        /* no máximo ~1/4 de coluna e ~6 ms de carimbo por quadro: em aparelho lento a animação alonga, mas nenhum quadro trava */
+        var total = cols * lim, upto = Math.min(Math.min(1, (now - t0) / dur) * total, prev + lim * 0.25), fs = performance.now();
+        var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, saved = state.tool, q; state.tool = 'rolo';
+        for (q = prev; q < upto; q += 9 * scale) {
           var col = Math.floor(q / lim), yy = q - col * lim; if (col % 2) yy = lim - yy;
           stampAt(col * colW + colW / 2, yy, d); stampAt(col * colW + colW / 2, yy, d);
+          if (performance.now() - fs > 6) { q += 9 * scale; break; }
         }
-        state.tool = saved; prev = upto;
+        state.tool = saved; prev = Math.min(q, upto); var t = prev / total;
         if (t < 1) { if (d.x1 > d.x0) compositeRect(d.x0 - 2, d.y0 - 2, d.x1 - d.x0 + 4, d.y1 - d.y0 + 4); requestAnimationFrame(frame); }
-        else { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); compositeBands(6, done); }
+        else { fillOn = false; var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); compositeBands(6, done); }
       }
       requestAnimationFrame(frame);
     }
+
     function demoStroke() {
       compositeAll();
       var A = PHOTO.A, best = null, fx, x, y;
@@ -971,7 +976,7 @@
       compositeAll();
     }
     function fillAll() { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); compositeAll(); }
-    function clearWall() { crossfade(); mask.getContext('2d').clearRect(0, 0, W, H); compositeAll(); }
+    function clearWall() { fillSeq++; fillOn = false; crossfade(); mask.getContext('2d').clearRect(0, 0, W, H); compositeAll(); }
 
     /* comparação */
     function setCompare(on) {

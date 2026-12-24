@@ -35,7 +35,13 @@
   function ctaTxt(d) { return d.cta || (d.link && d.link.tipo === "whats" ? "Chamar no WhatsApp" : d.produto ? "Ver produto" : "Ver ofertas"); }
   function isLive(d, t) { t = t || today(); return d.ativo !== false && (!d.inicio || d.inicio <= t) && (!d.fim || d.fim >= t); }
 
-  function imgUrl(d) { var u = d.imagem && d.imagem.url ? String(d.imagem.url) : ""; if (d.imagem && d.imagem.id && !u) u = "/_blob/" + d.imagem.id; return /^(\/_blob\/|https:\/\/|data:image\/)/.test(u) ? u : ""; }
+  function imgUrl(d) {
+    var im = d.imagem || {}, u = im.url ? String(im.url) : "";
+    if (im.pub && (!u || !window.claude)) u = String(im.pub);            // fora da plataforma: o arquivo publicado no site
+    if (im.id && !u) u = "/_blob/" + im.id;
+    if (/^dados\/img\/[a-f0-9]{8,64}\.(webp|jpg|png)$/.test(u)) return REL + u;
+    return /^(\/_blob\/|https:\/\/|data:image\/)/.test(u) ? u : "";
+  }
 
   var CSS = "\
 .bd{position:relative}\
@@ -155,16 +161,24 @@
   function mount(el, api) {
     if (!el || el.__bd) return; el.__bd = 1; css();
     var car = Carousel(el), store = api && api.store;
-    function fallback() { var c = store && store.getState().cms; return c && c.promoOn ? [{ tipo: "produto", titulo: c.promoTitle, texto: c.promoText, cta: c.promoCta, cor: c.promoColor, link: { tipo: "loja", valor: "ambiente=Externo" } }] : []; }
+    var pubCms = null;
+    function fallback() { var c = Object.assign({}, store && store.getState().cms, pubCms || {}); return c && c.promoOn ? [{ tipo: "produto", titulo: c.promoTitle, texto: c.promoText, cta: c.promoCta, cor: c.promoColor, link: { tipo: "loja", valor: "ambiente=Externo" } }] : []; }
     var off = false;
     (async function () {
-      var j = null;
-      try { var r = await fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { j = null; }
-      if (j && j.ligado === false) { car.set([]); return; }
-      if (j) { car.set(fallback()); }
-      else try { var lc = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lc && lc.ligado === false) off = true; } catch (e) {}
-      car.set(off ? [] : fallback());
-      var cl = await waitClaude(15000); if (!cl) return;
+      var pubd = null;                                                  // dados publicados pelo painel (dados/loja.json)
+      try { pubd = window.BTDados ? await window.BTDados.dados() : await (await fetch(REL + "dados/loja.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (e) { pubd = null; }
+      var pd = pubd && pubd.destaques; pubCms = pubd && pubd.cms && typeof pubd.cms === "object" ? pubd.cms : null;
+      if (pd && typeof pd === "object") {
+        if (pd.ligado === false) { off = true; car.set([]); }
+        else { var t0 = today(), vivos = (Array.isArray(pd.itens) ? pd.itens : []).filter(function (d) { return isLive(d, t0); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); car.set(vivos.length ? vivos : fallback()); }
+      } else {
+        var j = null;                                                   // compatibilidade: estado antigo do liga/desliga
+        try { var r = await fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { j = null; }
+        if (j && j.ligado === false) off = true;
+        else if (!j) try { var lc = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lc && lc.ligado === false) off = true; } catch (e) {}
+        car.set(off ? [] : fallback());
+      }
+      var cl = await waitClaude(/\.github\.io$/.test(location.hostname) ? 0 : 15000); if (!cl) return;
       var db = null; try { db = await cl.use("db"); } catch (e) { db = null; }
       if (!db) return;
       db.collection("destaques").onSnapshot(function (snap) {
