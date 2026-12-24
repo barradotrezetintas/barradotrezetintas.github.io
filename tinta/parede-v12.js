@@ -724,11 +724,12 @@
           if (my !== job) return;
           steps[i]();
           if (i + 1 < steps.length) return setTimeout(function () { run(i + 1); }, 0);
-          crossfade();
+          var rel = crossfade(true);
           if (out.primer) { primer = out.primer; needPrimer = false; }
           paint = out.paint; if (out.paintA) paintA = out.paintA;
           var cb = pendingAfter || onDone; pendingAfter = null;
-          if (cb) cb(); else compositeAll();
+          /* composição em faixas (uma por quadro); o fade só começa quando a imagem nova está completa */
+          if (cb && cb.length) cb(rel); else if (cb) { cb(); rel(); } else compositeBands(6, rel);
           clearTimeout(busyT); setBusy(false);
           setTimeout(function () { syncUI(); if (my === job) updateZoom(); }, 0);
         })(0);
@@ -743,6 +744,15 @@
       }
       compositeRect(0, 0, W, H);
     }
+    /* composição completa em faixas, uma por quadro (nenhuma tarefa longa em aparelho lento) */
+    function compositeBands(n, done) {
+      var i = 0, bh = Math.ceil(H / n);
+      (function step() { requestAnimationFrame(function () {
+        if (state.cmp && state.A) { compositeAll(); if (done) done(); return; }
+        compositeRect(0, i * bh, W, bh); i++;
+        if (i < n) step(); else if (done) done();
+      }); })();
+    }
     function compositeRect(x, y, w, h) {
       x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(W - x, Math.ceil(w)); h = Math.min(H - y, Math.ceil(h));
       if (w <= 0 || h <= 0) return;
@@ -753,11 +763,16 @@
       wctx.drawImage(primer, x, y, w, h, x, y, w, h);
       wctx.drawImage(tmp, x, y, w, h, x, y, w, h);
     }
-    function crossfade() {
-      if (!W) return;
+    /* hold: a foto anterior fica por cima até a nova estar toda composta (release) */
+    var fadeSeq = 0;
+    function crossfade(hold) {
+      if (!W) return function () {};
+      var my = ++fadeSeq;
       fctx.clearRect(0, 0, W, H); fctx.drawImage(wall, 0, 0);
       fade.style.transition = 'none'; fade.style.opacity = '1';
-      requestAnimationFrame(function () { requestAnimationFrame(function () { fade.style.transition = 'opacity .45s ease'; fade.style.opacity = '0'; }); });
+      function release() { requestAnimationFrame(function () { requestAnimationFrame(function () { if (my !== fadeSeq) return; fade.style.transition = 'opacity .45s ease'; fade.style.opacity = '0'; }); }); }
+      if (!hold) release();
+      return release;
     }
     function setBusy(on) { busy.classList.toggle('on', on); }
     var job = 0;
@@ -833,7 +848,7 @@
         if (!PH.img || PH.img === true || PH.id !== state.scene) return photoReadyImg().then(function () { if (lg === job) steps(); }, function () {});
         steps();
       });
-      function after() { if (oldMask) compositeAll(); else if (painted) fillAll(); else demoStroke(); }
+      function after(done) { if (oldMask) compositeBands(6, done); else if (painted) { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, H); compositeBands(6, done); } else { demoStroke(); done(); } }
       function steps() {
       var ls = loadPhotoSteps();
       (function go(i) { setTimeout(function () { if (lg !== job) return; if (i < ls.length) { ls[i](); go(i + 1); } else { photoPending = false; rebuild(true, after); } }, 0); })(0);
@@ -922,8 +937,8 @@
       var t0 = performance.now(), dur = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1100;
       var cols = Math.ceil(W / (100 * scale)), colW = W / cols, lim = maxPaintY(), prev = 0;
       function frame(now) {
-        /* no máximo ~meia coluna por quadro: em aparelho lento a animação alonga, mas nenhum quadro trava */
-        var total = cols * lim, upto = Math.min(Math.min(1, (now - t0) / dur) * total, prev + lim * 0.45), t = upto / total;
+        /* no máximo ~1/4 de coluna por quadro: em aparelho lento a animação alonga, mas nenhum quadro trava */
+        var total = cols * lim, upto = Math.min(Math.min(1, (now - t0) / dur) * total, prev + lim * 0.25), t = upto / total;
         var d = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }, saved = state.tool; state.tool = 'rolo';
         for (var q = prev; q < upto; q += 9 * scale) {
           var col = Math.floor(q / lim), yy = q - col * lim; if (col % 2) yy = lim - yy;
@@ -931,7 +946,7 @@
         }
         state.tool = saved; prev = upto;
         if (t < 1) { if (d.x1 > d.x0) compositeRect(d.x0 - 2, d.y0 - 2, d.x1 - d.x0 + 4, d.y1 - d.y0 + 4); requestAnimationFrame(frame); }
-        else { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); requestAnimationFrame(function () { compositeAll(); if (done) done(); }); }
+        else { var m = mask.getContext('2d'); m.fillStyle = '#fff'; m.fillRect(0, 0, W, lim); compositeBands(6, done); }
       }
       requestAnimationFrame(frame);
     }
@@ -962,7 +977,7 @@
     function setCompare(on) {
       state.cmp = on;
       if (on) { state.A = lookNow(); paintA = paint; }
-      crossfade();
+      else crossfade();   /* ao ligar, A = B: a imagem não muda, não precisa de fade */
       /* o resto em tarefas curtas separadas: estilos/legendas, depois o desenho completo */
       setTimeout(function () {
         stage.classList.toggle('bt-pw-cmp', state.cmp); split.style.left = (state.split * 100) + '%'; syncUI();
@@ -1022,28 +1037,34 @@
       parts.push(lk.acab.label);
       return parts.join(' · ');
     }
+    /* só toca no DOM quando o valor muda: sem recálculo de estilo/layout à toa */
+    function setAttr(el, k, v) { if (el.getAttribute(k) !== v) el.setAttribute(k, v); }
+    function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
+    function setSt(el, k, v) { if (el.style[k] !== v) el.style[k] = v; }
+    var lastBg = '', lastBgC = null;
     function syncUI() {
       var lk = lookNow(), c = lk.cor;
       root.querySelectorAll('[data-g] button[data-v]').forEach(function (b) {
         var g = b.parentNode.getAttribute('data-g'); var cur = g === 'cor' ? (state.prod === 'tinta' ? state.cor.id : state.tom[state.prod].id) : g === 'amb' ? state.scene : state[g];
-        b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === cur));
+        setAttr(b, 'aria-pressed', String(b.getAttribute('data-v') === cur));
       });
-      Q('[data-sec=tex]').style.display = state.prod === 'tinta' ? '' : 'none';
-      Q('[data-sec=marca]').style.display = state.prod === 'tinta' ? '' : 'none';
-      Q('[data-cor-t]').textContent = state.prod === 'tinta' ? 'Cor' : 'Tom';
-      Q('[data-cor-n]').textContent = c.name;
-      Q('[data-amb-n]').textContent = sceneObj().label;
+      setSt(Q('[data-sec=tex]'), 'display', state.prod === 'tinta' ? '' : 'none');
+      setSt(Q('[data-sec=marca]'), 'display', state.prod === 'tinta' ? '' : 'none');
+      setText(Q('[data-cor-t]'), state.prod === 'tinta' ? 'Cor' : 'Tom');
+      setText(Q('[data-cor-n]'), c.name);
+      setText(Q('[data-amb-n]'), sceneObj().label);
       var sub = (c.code ? c.code + ' · ' : '') + descr(lk);
-      var chip = Q('.bt-pw-chip'); chip.querySelector('i').style.background = c.tile ? 'url("' + IMGS + c.tile + '") center/260%' : c.pal ? 'url(' + speckle(c) + ') center/cover' : c.hex; chip.querySelector('b').textContent = c.name; chip.querySelector('span').textContent = sub;
-      var sel = Q('.bt-pw-sel'); sel.querySelector('i').style.background = c.tile ? 'url("' + IMGS + c.tile + '") center/260%' : c.pal ? 'url(' + speckle(c) + ') center/cover' : c.hex; sel.querySelector('b').textContent = c.name; sel.querySelector('span').textContent = sub + ' · Luz: ' + luzObj().label;
+      var bg = c === lastBgC ? lastBg : (lastBg = c.tile ? 'url("' + IMGS + c.tile + '") center/260%' : c.pal ? 'url(' + speckle(c) + ') center/cover' : c.hex); lastBgC = c;
+      var chip = Q('.bt-pw-chip'); if (chip.__bg !== bg) { chip.querySelector('i').style.background = bg; chip.__bg = bg; } setText(chip.querySelector('b'), c.name); setText(chip.querySelector('span'), sub);
+      var sel = Q('.bt-pw-sel'); if (sel.__bg !== bg) { sel.querySelector('i').style.background = bg; sel.__bg = bg; } setText(sel.querySelector('b'), c.name); setText(sel.querySelector('span'), sub + ' · Luz: ' + luzObj().label);
       var msg = 'Olá, Barrado! Simulei no site: ' + (lk.prod === 'tinta' ? 'tinta ' + c.name + (c.code ? ' (' + c.code + ')' : '') + ', textura ' + descr(lk).toLowerCase() : PRODUTOS.filter(function (p) { return p.id === lk.prod; })[0].label + ' no tom ' + c.name + ', acabamento ' + lk.acab.label.toLowerCase()) + '. Pode me ajudar com o orçamento?';
-      Q('[data-wa]').href = 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg);
+      setAttr(Q('[data-wa]'), 'href', 'https://wa.me/' + WA + '?text=' + encodeURIComponent(msg));
       if (state.cmp && state.A) {
-        Q('.bt-pw-lab.a').textContent = 'A · ' + state.A.cor.name + ' · ' + state.A.acab.label;
-        Q('.bt-pw-lab.b').textContent = 'B · ' + c.name + ' · ' + lk.acab.label;
+        setText(Q('.bt-pw-lab.a'), 'A · ' + state.A.cor.name + ' · ' + state.A.acab.label);
+        setText(Q('.bt-pw-lab.b'), 'B · ' + c.name + ' · ' + lk.acab.label);
       }
-      root.querySelectorAll('.bt-pw-tools [data-tool]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-tool') === state.tool)); });
-      Q('[data-act=cmp]').setAttribute('aria-pressed', String(state.cmp));
+      root.querySelectorAll('.bt-pw-tools [data-tool]').forEach(function (b) { setAttr(b, 'aria-pressed', String(b.getAttribute('data-tool') === state.tool)); });
+      setAttr(Q('[data-act=cmp]'), 'aria-pressed', String(state.cmp));
     }
     root.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b || !root.contains(b)) return;
@@ -1068,12 +1089,13 @@
       else if (act === 'cmp') setCompare(!state.cmp);
     });
 
+    var sceneSeq = 0;
     function setScene(id) {
       state.scene = id; syncUI();
       stage.style.backgroundImage = 'url("' + IMGS + id + '.webp")';
       clearTimeout(busyT); busyT = setTimeout(function () { setBusy(true); }, 120);
       job++;
-      photoReady().then(function () { crossfade(); layout(true, false); }, function (e) { if (e !== 'stale') { busy.textContent = 'Não foi possível carregar o ambiente'; setBusy(true); } });
+      var sj = ++sceneSeq; photoReady().then(function () { if (sj !== sceneSeq) return; crossfade(); setTimeout(function () { if (sj === sceneSeq) layout(true, false); }, 0); }, function (e) { if (e !== 'stale') { busy.textContent = 'Não foi possível carregar o ambiente'; setBusy(true); } });
     }
     /* lupa: a textura em escala real, bem de perto */
     var ZOOMF = { lisa: 3.2, grafiato: 2.6, chapisco: 2.2, rustica: 1.5, cimento: 0.55, pedra: 4.2 }, ZLUZ = { id: 'zoom', L: [-0.62, -0.5, 0.6], tint: [1, 1, 1], amb: 0.34 }, zseq = 0, ZP = null;

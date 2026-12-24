@@ -222,7 +222,7 @@
       }, function () { S.loaded.meses = true; S.err = "Não foi possível ler o financeiro."; draw(); });
       db.collection("custos").onSnapshot(function (snap) { if (!alive()) return; var m = {}; snap.docs.forEach(function (d) { m[d.id] = Object.assign({ id: d.id }, d.data()); }); S.custos = m; draw(); }, function () {});
       db.collection("compras").onSnapshot(function (snap) { if (!alive()) return; S.compras = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }); draw(); }, function () {});
-      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dqOn = true; S.dq = snap.docs.filter(function (d) { if (d.id === "__config") { S.dqOn = d.data().ligado !== false; return false; } return true; }).map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); draw(); }, function () {});
+      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dqOn = true; try { var lcb = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lcb && lcb.ligado === false) S.dqOn = false; } catch (e) {} var hasCfg = false; S.dq = snap.docs.filter(function (d) { if (d.id === "cfg-home" || d.id === "__config") { if (!hasCfg || d.id === "cfg-home") { S.dqOn = d.data().ligado !== false; hasCfg = d.id === "cfg-home"; } return false; } return true; }).map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); draw(); }, function () {});
       db.doc("config/geral").onSnapshot(function (snap) { if (!alive()) return; S.cfgDoc = snap.exists ? snap.data() : null; draw(); }, function () {});
       if (store && store.subscribe) {
         var un = store.subscribe(function () { if (!alive()) { un(); return; } draw(); });
@@ -553,7 +553,7 @@
       var el = box.querySelector("[data-dqprev]"); if (!el || !S.dqEd) return;
       var go = function () { if (window.BarradoDestaque) window.BarradoDestaque.preview(el, dqDoc(S.dqEd)); };
       if (window.BarradoDestaque) return go();
-      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v3.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
+      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v4.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
     }
     function dqField(t) {
       var k = t.getAttribute("data-dqf"); if (!k || !S.dqEd) return false;
@@ -593,7 +593,7 @@
       var b = e.target.closest("[data-dq]"); if (!b || !box.contains(b)) return;
       var a = b.getAttribute("data-dq"), id = b.getAttribute("data-id"), d = S.dq.filter(function (x) { return x.id === id; })[0];
       try {
-        if (a === "master") { var on = S.dqOn === false; await db.collection("destaques").doc("__config").set({ config: true, ligado: on }); S.dqOn = on; draw(true); toast(on ? "Banner ligado na página inicial" : "Banner desligado da página inicial"); return; }
+        if (a === "master") { var on = S.dqOn === false; await db.collection("destaques").doc("cfg-home").set({ config: true, ligado: on }); S.dqOn = on; try { localStorage.setItem("bt-banner-home", JSON.stringify({ ligado: on })); } catch (e) {} draw(true); toast(on ? "Banner ligado na página inicial" : "Banner desligado da página inicial"); return; }
         if (a === "rmimg") { if (S.dqEd) { S.dqEd.imagem = null; S.dqEd.layout = "cor"; } draw(true); return; }
         if (a === "new") { S.dqEd = dqNew(); draw(true); var t = box.querySelector('[data-dqf="tipo"]'); if (t) t.focus(); }
         else if (a === "cancel") { S.dqEd = null; draw(true); }

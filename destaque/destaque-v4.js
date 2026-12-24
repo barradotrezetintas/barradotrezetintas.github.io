@@ -156,8 +156,13 @@
     if (!el || el.__bd) return; el.__bd = 1; css();
     var car = Carousel(el), store = api && api.store;
     function fallback() { var c = store && store.getState().cms; return c && c.promoOn ? [{ tipo: "produto", titulo: c.promoTitle, texto: c.promoText, cta: c.promoCta, cor: c.promoColor, link: { tipo: "loja", valor: "ambiente=Externo" } }] : []; }
-    car.set(fallback());
+    var off = false;
     (async function () {
+      var j = null;
+      try { var r = await fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { j = null; }
+      if (j && j.ligado === false) { car.set([]); return; }
+      try { var lc = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lc && lc.ligado === false) off = true; } catch (e) {}
+      car.set(off ? [] : fallback());
       var cl = await waitClaude(15000); if (!cl) return;
       var db = null; try { db = await cl.use("db"); } catch (e) { db = null; }
       if (!db) return;
@@ -165,8 +170,9 @@
         if (!document.body.contains(el)) return;
         if (!snap.docs.length && snap.metadata && snap.metadata.fromCache) return;
         var cfg = null, docs = [];
-        snap.docs.forEach(function (d) { if (d.id === "__config") cfg = d.data(); else docs.push(d.data()); });
-        if (cfg && cfg.ligado === false) { car.set([]); return; }
+        snap.docs.forEach(function (d) { if (d.id === "cfg-home" || d.id === "__config") { if (!cfg || d.id === "cfg-home") cfg = d.data(); } else docs.push(d.data()); });
+        if (cfg) off = cfg.ligado === false;
+        if (off) { car.set([]); return; }
         if (!docs.length) { car.set(fallback()); return; }
         var t = today();
         car.set(docs.filter(function (d) { return isLive(d, t); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }));
