@@ -222,7 +222,7 @@
       }, function () { S.loaded.meses = true; S.err = "Não foi possível ler o financeiro."; draw(); });
       db.collection("custos").onSnapshot(function (snap) { if (!alive()) return; var m = {}; snap.docs.forEach(function (d) { m[d.id] = Object.assign({ id: d.id }, d.data()); }); S.custos = m; draw(); }, function () {});
       db.collection("compras").onSnapshot(function (snap) { if (!alive()) return; S.compras = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }); draw(); }, function () {});
-      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dq = snap.docs.map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); draw(); }, function () {});
+      db.collection("destaques").onSnapshot(function (snap) { if (!alive()) return; S.dqOn = true; S.dq = snap.docs.filter(function (d) { if (d.id === "__config") { S.dqOn = d.data().ligado !== false; return false; } return true; }).map(function (d) { var o = Object.assign({}, d.data()); o.id = d.id; return o; }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }); draw(); }, function () {});
       db.doc("config/geral").onSnapshot(function (snap) { if (!alive()) return; S.cfgDoc = snap.exists ? snap.data() : null; draw(); }, function () {});
       if (store && store.subscribe) {
         var un = store.subscribe(function () { if (!alive()) { un(); return; } draw(); });
@@ -516,7 +516,8 @@
       }).join("");
       var head = '<div class="gs-card"><div class="gs-h"><div><h2 class="font-heading">Banners da Home</h2><p>O banner animado da página inicial. Troque imagem, textos, preço e botão. Com mais de um no ar, eles passam sozinhos um depois do outro.</p></div>' +
         (f ? "" : '<button class="gs-btn" data-dq="new">+ Novo banner</button>') + "</div>" +
-        (rows ? '<div class="gs-dql">' + rows + "</div>" : '<div class="gs-empty">Nenhum banner publicado ainda. O site mostra o banner padrão (“Semana da Fachada”) até você criar o primeiro.</div>') +
+        '<div class="gs-dqmaster" style="margin-bottom:12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:16px;background:' + (S.dqOn === false ? "#FFF4F2" : "#F1F8F3") + '"><span style="flex:1;min-width:200px"><b>Banner na página inicial: ' + (S.dqOn === false ? "Desligado" : "Ligado") + '</b><br><span style="color:var(--muted);font-size:12.5px">' + (S.dqOn === false ? "Nenhum banner aparece no site, nem o padrão." : "Os banners no ar aparecem na página inicial (ou o padrão “Semana da Fachada”, se não houver nenhum).") + '</span></span><button type="button" class="gs-btn' + (S.dqOn === false ? "" : " ghost") + '" data-dq="master" role="switch" aria-checked="' + (S.dqOn === false ? "false" : "true") + '">' + (S.dqOn === false ? "Ligar banner" : "Desligar banner") + '</button></div>' +
+        (rows ? '<div class="gs-dql">' + rows + "</div>" : '<div class="gs-empty">Nenhum banner publicado ainda. ' + (S.dqOn === false ? "O banner está desligado: nada aparece na página inicial." : "O site mostra o banner padrão (“Semana da Fachada”) até você criar o primeiro.") + '</div>') +
         '<p class="gs-note">' + live + " no ar agora. Destaques com data de fim saem do site sozinhos no dia seguinte.</p></div>";
       if (!f) return head;
       var prods = products().slice().sort(function (a, b) { return (a.brand + a.name).localeCompare(b.brand + b.name); });
@@ -552,7 +553,7 @@
       var el = box.querySelector("[data-dqprev]"); if (!el || !S.dqEd) return;
       var go = function () { if (window.BarradoDestaque) window.BarradoDestaque.preview(el, dqDoc(S.dqEd)); };
       if (window.BarradoDestaque) return go();
-      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v2.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
+      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v3.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
     }
     function dqField(t) {
       var k = t.getAttribute("data-dqf"); if (!k || !S.dqEd) return false;
@@ -592,6 +593,7 @@
       var b = e.target.closest("[data-dq]"); if (!b || !box.contains(b)) return;
       var a = b.getAttribute("data-dq"), id = b.getAttribute("data-id"), d = S.dq.filter(function (x) { return x.id === id; })[0];
       try {
+        if (a === "master") { var on = S.dqOn === false; await db.collection("destaques").doc("__config").set({ config: true, ligado: on }); S.dqOn = on; draw(true); toast(on ? "Banner ligado na página inicial" : "Banner desligado da página inicial"); return; }
         if (a === "rmimg") { if (S.dqEd) { S.dqEd.imagem = null; S.dqEd.layout = "cor"; } draw(true); return; }
         if (a === "new") { S.dqEd = dqNew(); draw(true); var t = box.querySelector('[data-dqf="tipo"]'); if (t) t.focus(); }
         else if (a === "cancel") { S.dqEd = null; draw(true); }

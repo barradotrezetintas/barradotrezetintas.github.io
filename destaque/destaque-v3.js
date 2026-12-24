@@ -131,8 +131,9 @@
       ctrl(); arm(DUR);
     }
     function build() {
-      if (!list.length) { el.innerHTML = ""; el.hidden = true; return; }
-      el.hidden = false; if (i >= list.length) i = 0;
+      var sec = el.parentElement && el.parentElement.tagName === "SECTION" ? el.parentElement : null;
+      if (!list.length) { el.innerHTML = ""; el.hidden = true; if (sec) sec.style.display = "none"; return; }
+      el.hidden = false; if (sec) sec.style.display = ""; if (i >= list.length) i = 0;
       var nav = list.length > 1 ? '<div class="bd-ctrl">' + list.map(function (_, k) { return '<button type="button" class="bd-dot" data-k="' + k + '" aria-label="Ver destaque ' + (k + 1) + " de " + list.length + '"><i></i></button>'; }).join("") +
         '<button type="button" class="bd-arr" data-d="-1" aria-label="Destaque anterior">‹</button><button type="button" class="bd-arr" data-d="1" aria-label="Próximo destaque">›</button></div>' : "";
       el.style.setProperty("--bd-t", DUR / 1000 + "s");
@@ -157,15 +158,18 @@
     function fallback() { var c = store && store.getState().cms; return c && c.promoOn ? [{ tipo: "produto", titulo: c.promoTitle, texto: c.promoText, cta: c.promoCta, cor: c.promoColor, link: { tipo: "loja", valor: "ambiente=Externo" } }] : []; }
     car.set(fallback());
     (async function () {
-      var cl = await waitClaude(0); if (!cl) return;
+      var cl = await waitClaude(15000); if (!cl) return;
       var db = null; try { db = await cl.use("db"); } catch (e) { db = null; }
       if (!db) return;
       db.collection("destaques").onSnapshot(function (snap) {
         if (!document.body.contains(el)) return;
         if (!snap.docs.length && snap.metadata && snap.metadata.fromCache) return;
-        if (!snap.docs.length) { car.set(fallback()); return; }
+        var cfg = null, docs = [];
+        snap.docs.forEach(function (d) { if (d.id === "__config") cfg = d.data(); else docs.push(d.data()); });
+        if (cfg && cfg.ligado === false) { car.set([]); return; }
+        if (!docs.length) { car.set(fallback()); return; }
         var t = today();
-        car.set(snap.docs.map(function (d) { return d.data(); }).filter(function (d) { return isLive(d, t); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }));
+        car.set(docs.filter(function (d) { return isLive(d, t); }).sort(function (a, b) { return (a.ordem || 0) - (b.ordem || 0); }));
       }, function () {});
     })();
   }
