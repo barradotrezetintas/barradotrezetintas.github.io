@@ -67,8 +67,8 @@
     { id: 'sala', label: 'Sala clara', wmm: 4300, fy: 0.5, fg: 1, gr: 0.008 },
     { id: 'concreto', label: 'Living', wmm: 4400, fy: 0.38, fg: 1, mv: 4, gr: 0.022 },
     { id: 'cimento', label: 'Estar', wmm: 2700, fy: 0.55, fg: 1, gr: 0.02 },
-    { id: 'tv', label: 'Sala TV', wmm: 6500, fy: 0.49, fg: 1, mv: 8, gr: 0.018 },
-    { id: 'industrial', label: 'Industrial', wmm: 4200, fy: 0.45, fg: 1, mv: 7, gr: 0.02, vp: [594, 710, 1100] }
+    { id: 'tv', label: 'Sala TV', wmm: 6500, fy: 0.49, fg: 1, mv: 9, gr: 0.018 },
+    { id: 'industrial', label: 'Industrial', wmm: 4200, fy: 0.45, fg: 1, mv: 8, gr: 0.02, vp: [594, 710, 1100] }
   ];
   var TEXTURAS = [
     { id: 'lisa', label: 'Lisa' }, { id: 'grafiato', label: 'Grafiato' },
