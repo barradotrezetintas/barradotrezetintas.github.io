@@ -161,7 +161,8 @@
       var j = null;
       try { var r = await fetch(REL + "destaque/estado.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) j = await r.json(); } catch (e) { j = null; }
       if (j && j.ligado === false) { car.set([]); return; }
-      try { var lc = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lc && lc.ligado === false) off = true; } catch (e) {}
+      if (j) { car.set(fallback()); }
+      else try { var lc = JSON.parse(localStorage.getItem("bt-banner-home") || "null"); if (lc && lc.ligado === false) off = true; } catch (e) {}
       car.set(off ? [] : fallback());
       var cl = await waitClaude(15000); if (!cl) return;
       var db = null; try { db = await cl.use("db"); } catch (e) { db = null; }
