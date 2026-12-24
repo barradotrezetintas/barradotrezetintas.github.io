@@ -122,20 +122,11 @@ main[tabindex="-1"]:focus{outline:none}
 .bt-co-bar-b{margin-left:auto;flex:none;padding:.8rem 1.25rem}
 @media (min-width:1024px){.bt-co-bar{display:none}}
 
-/* reserva de altura do simulador (.bt-tinta-root) = altura montada medida de 320 a 1600 px (qa/hmeasure.js) */
-.bt-tinta-root{min-height:1502.16px}
-@media (min-width:321px){.bt-tinta-root{min-height:1469.47px}}
-@media (min-width:322px){.bt-tinta-root{min-height:calc(965.50px + 156.9963vw)}}
-@media (min-width:354px){.bt-tinta-root{min-height:calc(925.26px + 156.9978vw)}}
-@media (min-width:369px){.bt-tinta-root{min-height:calc(899.65px + 157.0035vw)}}
-@media (min-width:411px){.bt-tinta-root{min-height:calc(886.20px + 156.9643vw)}}
-@media (min-width:417px){.bt-tinta-root{min-height:calc(869.39px + 157.0395vw)}}
-@media (min-width:436px){.bt-tinta-root{min-height:calc(856.17px + 156.9493vw)}}
-@media (min-width:448px){.bt-tinta-root{min-height:calc(830.35px + 156.9999vw)}}
-@media (min-width:627px){.bt-tinta-root{min-height:calc(814.04px + 157.0124vw)}}
-@media (min-width:641px){.bt-tinta-root{min-height:calc(815.30px + 157.0019vw)}}
-@media (min-width:700px){.bt-tinta-root{min-height:calc(805.12px + 140.0262vw)}}
-@media (min-width:747px){.bt-tinta-root{min-height:calc(754.58px + 146.8839vw)}}
-@media (min-width:917px){.bt-tinta-root{min-height:calc(657.81px + 146.8827vw)}}
-@media (min-width:1024px){.bt-tinta-root{min-height:calc(991.48px + 9.3628vw)}}
-@media (min-width:1259px){.bt-tinta-root{min-height:1108.73px}}
+/* reserva de altura do simulador: medida com e sem barra de rolagem (qa/hmeasure2.js); por faixa de @media (quebras do layout), em função da largura do contêiner (cqw) */
+#mexa-a-tinta{container-type:inline-size}
+@media (max-width:640px){.bt-tinta-root{min-height:calc(1230.51px + 131.9223cqw)}@container (min-width:254.50px){.bt-tinta-root{min-height:calc(1195.97px + 132.0313cqw)}}@container (min-width:259.50px){.bt-tinta-root{min-height:calc(1170.38px + 132.0312cqw)}}@container (min-width:262.50px){.bt-tinta-root{min-height:calc(1085.64px + 156.2500cqw)}}@container (min-width:264.50px){.bt-tinta-root{min-height:calc(1062.63px + 156.9715cqw)}}@container (min-width:280.50px){.bt-tinta-root{min-height:calc(1028.29px + 156.9999cqw)}}@container (min-width:313.50px){.bt-tinta-root{min-height:calc(988.06px + 156.9978cqw)}}@container (min-width:328.50px){.bt-tinta-root{min-height:calc(962.45px + 157.0035cqw)}}@container (min-width:370.50px){.bt-tinta-root{min-height:calc(948.99px + 156.9643cqw)}}@container (min-width:376.50px){.bt-tinta-root{min-height:calc(932.20px + 157.0395cqw)}}@container (min-width:395.50px){.bt-tinta-root{min-height:calc(918.95px + 156.9493cqw)}}@container (min-width:407.50px){.bt-tinta-root{min-height:calc(893.15px + 156.9999cqw)}}@container (min-width:586.50px){.bt-tinta-root{min-height:calc(876.85px + 157.0124cqw)}}}
+@media (min-width:641px) and (max-width:699px){.bt-tinta-root{min-height:calc(894.56px + 156.9643cqw)}@container (min-width:591.50px){.bt-tinta-root{min-height:calc(878.13px + 156.9982cqw)}}}
+@media (min-width:700px) and (max-width:1023px){.bt-tinta-root{min-height:calc(864.12px + 139.6240cqw)}@container (min-width:698.50px){.bt-tinta-root{min-height:calc(814.03px + 146.8850cqw)}}@container (min-width:876.50px){.bt-tinta-root{min-height:calc(717.25px + 146.8843cqw)}}@container (min-width:968.50px){.bt-tinta-root{min-height:calc(713.91px + 147.1540cqw)}}}
+@media (min-width:1024px){.bt-tinta-root{min-height:calc(997.41px + 9.2298cqw)}@container (min-width:1212.50px){.bt-tinta-root{min-height:1108.73px}}}
+/* depois de montar, a altura é a do conteúdo (troca de produto não deixa vão) */
+.bt-tinta-root:has(.bt-pw-stage){min-height:0}
