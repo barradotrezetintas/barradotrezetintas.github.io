@@ -121,3 +121,21 @@ main[tabindex="-1"]:focus{outline:none}
 .bt-co-bar-t strong{font-size:1.15rem;font-weight:700;white-space:nowrap}
 .bt-co-bar-b{margin-left:auto;flex:none;padding:.8rem 1.25rem}
 @media (min-width:1024px){.bt-co-bar{display:none}}
+
+/* reserva de altura do simulador (.bt-tinta-root) = altura montada medida de 320 a 1600 px (qa/hmeasure.js) */
+.bt-tinta-root{min-height:1502.16px}
+@media (min-width:321px){.bt-tinta-root{min-height:1469.47px}}
+@media (min-width:322px){.bt-tinta-root{min-height:calc(965.50px + 156.9963vw)}}
+@media (min-width:354px){.bt-tinta-root{min-height:calc(925.26px + 156.9978vw)}}
+@media (min-width:369px){.bt-tinta-root{min-height:calc(899.65px + 157.0035vw)}}
+@media (min-width:411px){.bt-tinta-root{min-height:calc(886.20px + 156.9643vw)}}
+@media (min-width:417px){.bt-tinta-root{min-height:calc(869.39px + 157.0395vw)}}
+@media (min-width:436px){.bt-tinta-root{min-height:calc(856.17px + 156.9493vw)}}
+@media (min-width:448px){.bt-tinta-root{min-height:calc(830.35px + 156.9999vw)}}
+@media (min-width:627px){.bt-tinta-root{min-height:calc(814.04px + 157.0124vw)}}
+@media (min-width:641px){.bt-tinta-root{min-height:calc(815.30px + 157.0019vw)}}
+@media (min-width:700px){.bt-tinta-root{min-height:calc(805.12px + 140.0262vw)}}
+@media (min-width:747px){.bt-tinta-root{min-height:calc(754.58px + 146.8839vw)}}
+@media (min-width:917px){.bt-tinta-root{min-height:calc(657.81px + 146.8827vw)}}
+@media (min-width:1024px){.bt-tinta-root{min-height:calc(991.48px + 9.3628vw)}}
+@media (min-width:1259px){.bt-tinta-root{min-height:1108.73px}}

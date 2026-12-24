@@ -65,10 +65,10 @@
   /* ambientes reais: largura visível da parede (mm) e foco vertical do recorte */
   var SCENES = [
     { id: 'sala', label: 'Sala clara', wmm: 4300, fy: 0.5, fg: 1, gr: 0.008 },
-    { id: 'concreto', label: 'Living', wmm: 4400, fy: 0.38, fg: 1, gr: 0.022 },
+    { id: 'concreto', label: 'Living', wmm: 4400, fy: 0.38, fg: 1, mv: 4, gr: 0.022 },
     { id: 'cimento', label: 'Estar', wmm: 2700, fy: 0.55, fg: 1, gr: 0.02 },
-    { id: 'tv', label: 'Sala TV', wmm: 6500, fy: 0.49, fg: 1, mv: 6, gr: 0.018 },
-    { id: 'industrial', label: 'Industrial', wmm: 4200, fy: 0.45, fg: 1, mv: 6, gr: 0.02, vp: [594, 710, 1100] }
+    { id: 'tv', label: 'Sala TV', wmm: 6500, fy: 0.49, fg: 1, mv: 7, gr: 0.018 },
+    { id: 'industrial', label: 'Industrial', wmm: 4200, fy: 0.45, fg: 1, mv: 7, gr: 0.02, vp: [594, 710, 1100] }
   ];
   var TEXTURAS = [
     { id: 'lisa', label: 'Lisa' }, { id: 'grafiato', label: 'Grafiato' },
@@ -465,7 +465,9 @@
         if (!primer) {
           /* realces: joelho suave (tipo filmic) acima de ~0,6 linear — branco nunca vira #FFF chapado e a textura continua */
           var mx = Math.max(wr * tr, wg * tg, wb * tb);
-          if (mx > HK) { var ex = mx - HK, km = (HK + ex / (1 + ex / HR)) / mx; wr *= km; wg *= km; wb *= km; mx *= km; }
+          /* o joelho age no valor "de dia" (sem o escurecimento da luz da cena): à noite a parede escurece na mesma proporção que o resto */
+          var lr = inn > 0.05 ? inn : 1, md = mx / lr;
+          if (md > HK) { var ex = md - HK, km = (HK + ex / (1 + ex / HR)) / md; wr *= km; wg *= km; wb *= km; mx *= km; }
           /* grão do sensor, fixo por pixel, depois do joelho (nos claros a foto real também tem ruído) */
           if (GR) { var gn = 1 + GR * (1 + 1.6 * (mx > 0.5 ? Math.min(1, (mx - 0.5) / 0.4) : 0)) * (((Math.imul(i, 2654435761) ^ Math.imul(i >>> 7, 40503)) >>> 16) / 65536 - 0.5); wr *= gn; wg *= gn; wb *= gn; }
         }
