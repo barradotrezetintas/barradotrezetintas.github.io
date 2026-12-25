@@ -300,7 +300,7 @@
       var y = window.scrollY;
       var loading = !(S.loaded.contas && S.loaded.meses);
       var body;
-      try { body = loading && !S.slow ? '<div class="gs-card gs-empty"><div class="gs-spin" aria-hidden="true"></div><p>Carregando dados da gestão…</p></div>' : VIEWS[S.tab](); }
+      try { body = loading && !S.slow ? '<div class="gs-card gs-empty"><div class="gs-spin" aria-hidden="true"></div><p>Carregando dados da gestão…</p></div>' : VIEWS[S.tab]() + (S.tab === "geral" && window.BTDados && window.BTDados.copiaHtml ? window.BTDados.copiaHtml() : ""); }
       catch (e) { body = '<div class="gs-card gs-empty">Algo deu errado ao montar esta aba.</div>'; if (window.console) console.error(e); }
       box.innerHTML =
         '<div class="gs-top"><div><h1 class="font-heading">Gestão &amp; Financeiro</h1><p>Números da loja em um só lugar: caixa, contas, estoque, pedidos e resultados.</p></div>' +

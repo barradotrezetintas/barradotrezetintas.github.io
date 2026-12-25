@@ -395,7 +395,45 @@
     if (inp) inp.focus();
   }
 
+  /* ---------- 5) cópia de segurança de pedidos e financeiro (só no site oficial: lá eles ficam neste navegador) ---------- */
+  var K_DB = "bt-portal-db-v1", K_COPIA = "bt-copia-em";
+  function copiaHtml() {
+    if (!PORTAL) return "";
+    var q = ls(K_COPIA), d = q ? Math.floor((Date.now() - q) / 864e5) : null;
+    return '<div class="gs-card"><div class="gs-h"><div><h2 class="font-heading">Cópia de segurança</h2><p>Pedidos e financeiro ficam guardados neste navegador. Baixe uma cópia toda semana. Para usar em outro aparelho, abra a cópia lá.</p></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="gs-btn" data-copia="baixar">Baixar cópia</button><button type="button" class="gs-btn ghost" data-copia="abrir">Abrir uma cópia</button><span class="gs-note" style="margin:0">' + (d === null ? "Nenhuma cópia baixada neste navegador." : "Última cópia: " + (d === 0 ? "hoje" : d === 1 ? "ontem" : "há " + d + " dias") + ".") + "</span></div></div>";
+  }
+  function interno(p) { return /^[a-z][\w-]*\/[\w-]+(\/[\w-]+\/[\w-]+)*$/i.test(p) && !/^(destaques|site)\//.test(p); }   // banners e vitrine já ficam no site
+  function baixarCopia() {
+    var all = ls(K_DB) || {}, out = {}; Object.keys(all).forEach(function (p) { if (interno(p)) out[p] = all[p]; });
+    var peds = ((store && store.getState().orders) || []).filter(function (o) { return !/^o-seed-/.test(o.id); });
+    var h = new Date(), n = "barrado-treze-copia-" + h.getFullYear() + "-" + ("0" + (h.getMonth() + 1)).slice(-2) + "-" + ("0" + h.getDate()).slice(-2) + ".json";
+    var u = URL.createObjectURL(new Blob([JSON.stringify({ tipo: "barrado-treze-copia", v: 1, em: h.toISOString(), dados: out, pedidos: peds })], { type: "application/json" }));
+    var a = document.createElement("a"); a.href = u; a.download = n; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+    ls(K_COPIA, Date.now()); aviso("success", "Cópia baixada", "Guarde o arquivo em lugar seguro: ele tem dados de clientes.");
+  }
+  function abrirCopia() {
+    var i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.id = "btd-copia"; i.style.display = "none"; document.body.appendChild(i);
+    i.onchange = async function () {
+      var f = i.files && i.files[0], j = null; i.remove(); if (!f) return;
+      try { j = JSON.parse(await f.text()); } catch (e) { j = null; }
+      if (!j || j.tipo !== "barrado-treze-copia" || !j.dados || typeof j.dados !== "object" || !Array.isArray(j.pedidos)) { aviso("error", "Este arquivo não é uma cópia do painel"); return; }
+      var peds = j.pedidos.filter(function (o) { return o && typeof o.id === "string" && Array.isArray(o.lines) && o.customer; }), ks = Object.keys(j.dados).filter(function (p) { return interno(p) && j.dados[p] && typeof j.dados[p] === "object"; });
+      if (!confirm("Abrir a cópia de " + new Date(j.em).toLocaleString("pt-BR") + "?\n\nO que existir nos dois lugares fica como está na cópia. O que só existe aqui continua.")) return;
+      var all = ls(K_DB) || {}; ks.forEach(function (p) { all[p] = j.dados[p]; });
+      try { localStorage.setItem(K_DB, JSON.stringify(all)); } catch (e) { aviso("error", "Sem espaço neste navegador para abrir a cópia"); return; }
+      if (store && peds.length) { var ids = {}; peds.forEach(function (o) { ids[o.id] = 1; }); store.setState({ orders: peds.concat((store.getState().orders || []).filter(function (o) { return !ids[o.id]; })).sort(function (a, b) { return String(b.createdAt || "").localeCompare(String(a.createdAt || "")); }) }); }
+      aviso("success", "Cópia aberta", "Atualizando o painel…"); setTimeout(function () { location.reload(); }, 900);
+    };
+    i.click();
+  }
+  if (ADMIN) {
+    document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-copia]"); if (!b) return; if (b.getAttribute("data-copia") === "baixar") baixarCopia(); else abrirCopia(); });
+    // pedidos no celular: cada linha vira um cartão com número, cliente, status e total à vista
+    if (/\/admin\/pedidos\//.test(location.pathname)) { var cp = document.createElement("style"); cp.textContent = "@media (max-width:640px){main table{min-width:0!important;width:100%;display:block}main table thead{display:none}main table tbody{display:block}main table tr{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:14px 16px;align-items:center}main table td{padding:0!important;font-size:13.5px}main table td:nth-child(1){order:1}main table td:nth-child(6){order:2;font-size:15px}main table td:nth-child(3){order:3;grid-column:1/-1;font-size:15px}main table td:nth-child(2){order:4;color:#575b63}main table td:nth-child(4){order:5;color:#575b63;text-align:right}main table td:nth-child(5){order:6;grid-column:1/-1;margin-top:6px}main table td:nth-child(5) select{min-height:40px;width:100%}main table td[colspan]{grid-column:1/-1;padding:28px 0!important}}"; (document.head || document.documentElement).appendChild(cp); }
+  }
+
   window.BTDados = {
+    copiaHtml: copiaHtml,
     pronto: function () { return ready; },
     dados: function () { return P; },
     modo: function () { return mode; },
