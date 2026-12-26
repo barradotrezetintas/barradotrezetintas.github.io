@@ -567,7 +567,7 @@
       var el = box.querySelector("[data-dqprev]"); if (!el || !S.dqEd) return;
       var go = function () { if (window.BarradoDestaque) window.BarradoDestaque.preview(el, dqDoc(S.dqEd)); };
       if (window.BarradoDestaque) return go();
-      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v7.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
+      if (!document.getElementById("bd-js")) { var sc = document.createElement("script"); sc.id = "bd-js"; sc.src = REL + "destaque/destaque-v8.js"; sc.onload = function () { var e2 = box.querySelector("[data-dqprev]"); if (e2 && S.dqEd) window.BarradoDestaque.preview(e2, dqDoc(S.dqEd)); }; document.head.appendChild(sc); }
     }
     function dqField(t) {
       var k = t.getAttribute("data-dqf"); if (!k || !S.dqEd) return false;

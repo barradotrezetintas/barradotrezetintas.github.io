@@ -26,7 +26,7 @@
   function sig(o) { return (o.status || "") + "|" + (o.total || 0) + "|" + ((o.lines || []).length); }
 
   (async function boot() {
-    var req = await waitFor(function () { var r = webpackRequire(); return r && r.m && r.m[68683] ? r : null; }, 20000, 250);
+    var req = await waitFor(function () { var r = webpackRequire(); return r && r.m && r.m[68683] && r.m[59625] && r.m[89134] && r.m[2265] && r(68683) ? r : null; }, 20000, 250);
     if (!req) return;
     var mod = req(68683), store = mod && mod.s;
     if (!store || !store.getState || !store.persist) return;

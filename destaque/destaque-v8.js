@@ -107,7 +107,7 @@
     var selo = d.selo || auto;
     var back = !foto ? '<div class="bd-bg" style="background-image:url(&quot;' + esc(bgImg) + '&quot;)"></div><div class="bd-shade" style="--c1:' + bg + 'f2;--c2:' + bg + 'b3;--c3:' + bg + '1a"></div>'
       : (bgImg ? '<div class="bd-bg" style="background-image:url(&quot;' + esc(bgImg) + '&quot;);opacity:.18;mix-blend-mode:luminosity"></div>' : "") + (lt ? "" : '<div class="bd-glow"></div>');
-    var side = foto && img ? '<div class="bd-img"><img src="' + esc(img) + '" alt="' + esc((d.produto.brand || "") + " " + d.produto.name) + '" loading="lazy"></div>' : "";
+    var side = foto && img ? '<div class="bd-img"><img src="' + esc(img) + '" alt="' + esc((d.produto.brand || "") + " " + d.produto.name) + '"></div>' : "";
     return '<div class="bd-slide' + (on ? " on" : "") + (lt ? " bd-lt" : "") + '" style="background:' + bg + ";color:" + fg + '" aria-hidden="' + !on + '">' + back +
       '<div class="bd-txt"><p class="bd-eye"><span>' + esc(TIPOS[d.tipo] || TIPOS.produto) + "</span>" + (selo ? '<span class="bd-selo"' + (lt ? ' style="background:#0e204c;color:#fff"' : "") + ">" + esc(selo) + "</span>" : "") + "</p>" +
       '<h3 class="bd-tit font-display">' + esc(d.titulo || (d.produto && d.produto.name) || "Destaque") + "</h3>" +

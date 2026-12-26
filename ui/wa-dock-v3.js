@@ -4,7 +4,7 @@
    - Sempre clicável: a aba recolhida tem área de toque >= 32 px; no toque, o 1º toque abre e o 2º leva ao WhatsApp.
    Usa as propriedades CSS independentes translate/scale para não brigar com a animação do framer-motion. */
 (function () {
-  if (window.__waDock) return; window.__waDock = 1;
+  if (window.__waDock || matchMedia('(max-width:1023px)').matches) return; window.__waDock = 1;
   var st = document.createElement('style');
   st.textContent =
     '.wa-dock{transition:translate .42s cubic-bezier(.2,.8,.2,1),scale .42s cubic-bezier(.2,.8,.2,1),box-shadow .3s,border-radius .42s}' +

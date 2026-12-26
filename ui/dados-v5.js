@@ -75,7 +75,7 @@
   hydr = new Promise(function (r) { hydrRes = r; });
   function hook() {
     if (hooked) return true;
-    var r = wreq(); if (!r || !r.m || !r.m[68683]) return false;
+    var r = wreq(); if (!r || !r.m || !r.m[68683] || !r.m[59625] || !r.m[89134] || !r.m[2265]) return false;
     var s = r(68683).s; if (!s || !s.persist) return false;
     hooked = true; req = r; store = s;
     if (ADMIN) {                                  // vale também quando "Restaurar" recria os exemplos
@@ -94,6 +94,7 @@
     return true;
   }
   // Nosso "load" é registrado antes do da loja: o gancho entra antes de a loja carregar os dados.
+  window.__btHook = hook;                         // o site chama logo antes de carregar os dados
   addEventListener("load", hook);
   document.addEventListener("DOMContentLoaded", hook);
 
