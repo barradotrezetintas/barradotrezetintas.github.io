@@ -308,4 +308,5 @@
   }
 
   window.BarradoCatalogo = { mount: mount, colors: COLORS, brands: BRANDS };
+  mount(document.getElementById("catalogo-root"));
 })();

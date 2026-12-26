@@ -29,7 +29,7 @@
   var pub = null;
   // Barra de anúncio desligada: some desde o primeiro quadro (sem pulo de layout quando a loja carrega os dados).
   try { var bs = document.createElement("style"); bs.textContent = "html.bt-sem-barra div.relative.z-50.bg-ink.py-2.text-center{display:none!important}"; (document.head || document.documentElement).appendChild(bs); } catch (e) {}
-  function barra(j) { var off = !!(j && j.cms && j.cms.announcementOn === false) && !(ADMIN && (ls(K_PEND) || {}).cms); document.documentElement.classList.toggle("bt-sem-barra", off); }
+  function barra(j) { var off = !!(j && j.cms && j.cms.announcementOn === false) && !(ADMIN && (ls(K_PEND) || {}).cms); document.documentElement.classList.toggle("bt-sem-barra", off); document.documentElement.classList.toggle("bt-novo", !!(j && j.products)); }   // bt-novo: preços mudaram no painel, a lista pronta da página não vale
   barra(ls(K_CACHE));
   var P = (async function () {
     var j = null;
@@ -88,7 +88,8 @@
       P.then(function () { applying = true; try { s.setState(overlay(s.getState())); } finally { applying = false; } hydrRes(); });
     } else {
       var orig = s.persist.rehydrate;
-      s.persist.rehydrate = function () { return P.then(function () { return orig(); }).then(function (x) { hydrRes(); return x; }); };
+      s.persist.rehydrate = function () { var tarde = false, pronto = P.then(function () { if (tarde) { applying = true; try { s.setState(overlay(s.getState())); } finally { applying = false; } } });
+        return (ADMIN ? P : Promise.race([pronto, sleep(1200).then(function () { if (!pub) { tarde = true; pub = ls(K_CACHE); } })])).then(function () { return orig(); }).then(function (x) { hydrRes(); return x; }); };
     }
     return true;
   }

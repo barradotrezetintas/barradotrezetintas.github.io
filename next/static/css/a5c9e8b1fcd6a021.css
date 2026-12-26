@@ -130,3 +130,20 @@ main[tabindex="-1"]:focus{outline:none}
 @media (min-width:1024px){.bt-tinta-root{min-height:calc(997.41px + 9.2298cqw)}@container (min-width:1212.50px){.bt-tinta-root{min-height:1108.73px}}}
 /* depois de montar, a altura é a do conteúdo (troca de produto não deixa vão) */
 .bt-tinta-root:has(.bt-pw-stage){min-height:0}
+
+/* celular e tablet: sem efeitos que travam o aparelho; conteúdo e fotos sempre visíveis */
+@media (max-width:1023px),(hover:none) and (pointer:coarse){
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+canvas[style*="blur"]{display:none!important}
+.hero-watermark,.bd-glow{display:none!important}
+.animate-spin-slow,.animate-ping,.animate-pulse{animation:none!important}
+html body header.sticky .container>.rounded-full.transition-all{background-color:#fff!important;transition-duration:.12s}
+.bc-bar{background:#fff!important}
+.glass{background-color:rgba(255,255,255,.94)!important}
+main [style*="opacity:0"],main [style*="opacity: 0"]{opacity:1!important;transform:none!important}
+main h1 [style*="translate"],main h2 [style*="translate"]{transform:none!important}
+.bt-menu{justify-content:flex-start!important;overflow-y:auto;padding-top:9.5rem!important;padding-bottom:1.5rem!important}
+.bt-menu nav{gap:.35rem}.bt-menu nav a{font-size:clamp(1.6rem,4.6vh,2.4rem)!important;line-height:1.2!important;display:block;padding:.15rem 0}
+.bt-menu>a{flex:none;margin-top:1.5rem!important;min-height:3rem}
+}
+.bt-esq{display:none}html.bt-novo .bt-snap{display:none}html.bt-novo .bt-esq{display:block}

@@ -4,7 +4,7 @@
    após 30 min sem uso ou após 8 h.
    v3: o caminho principal do dono é o painel da plataforma (claude.ai); este portão é o acesso secundário.
    Pedidos, financeiro e clientes ficam guardados neste navegador. O que o visitante vê (produtos, vitrine, cores, banners)
-   é publicado no site por ui/dados-v3.js. */
+   é publicado no site por ui/dados-v4.js. */
 
 (function(){
   "use strict";

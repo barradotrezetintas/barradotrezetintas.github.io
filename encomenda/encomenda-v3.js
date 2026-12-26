@@ -197,4 +197,5 @@
     requestAnimationFrame(function () { m.classList.add('on'); m.querySelector('.bt-enc-x').focus(); });
   }
   window.BarradoEncomenda = { mount: mount, produtos: P };
+  document.querySelectorAll('.bt-enc-root').forEach(mount);
 })();
