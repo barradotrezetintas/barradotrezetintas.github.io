@@ -139,7 +139,9 @@ canvas[style*="blur"]{display:none!important}
 .animate-spin-slow,.animate-ping,.animate-pulse{animation:none!important}
 html body header.sticky .container>.rounded-full.transition-all{background-color:#fff!important;transition-duration:.12s}
 .bc-bar{background:#fff!important}
-.glass{background-color:rgba(255,255,255,.94)!important}
+.glass,.bt-co-bar{background:#fff!important}
+.glass-dark{background-color:rgba(20,22,27,.92)!important}
+[class*="bg-white/"][class*="backdrop-blur"]{background-color:#fff!important}
 main [style*="opacity:0"],main [style*="opacity: 0"]{opacity:1!important;transform:none!important}
 main h1 [style*="translate"],main h2 [style*="translate"]{transform:none!important}
 .bt-menu{justify-content:flex-start!important;overflow-y:auto;padding-top:9.5rem!important;padding-bottom:1.5rem!important}
