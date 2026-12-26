@@ -242,3 +242,4 @@ main .grid.xl\:grid-cols-3 article button.h-12{width:42px;height:42px;flex:none}
 }
 html.mv-salvo main [style*="opacity:0"]{opacity:1!important;transform:none!important}
 @media (max-width:1023px){.bt-seal:before,.bt-seal *,.bt-champ,.bl-ring,[class*="bt-pw"] svg,.hs-item{animation:none!important}.mv-fora,.mv-fora *{animation-play-state:paused!important}}
+@media (max-width:1023px){html.mv-pilula .mv-bar{padding-bottom:3.1rem}html.mv-pilula .mv-topo{bottom:7.6rem}html.mv-pilula .mv-menu{padding-bottom:4rem}html.mv-pilula .bt-co-bar{padding-bottom:3.4rem}}
